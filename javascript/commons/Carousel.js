@@ -132,6 +132,8 @@ class LiquipediaCarousel {
 			}
 			clearTimeout( scrollTimeout );
 			scrollTimeout = setTimeout( () => {
+				// Scrolling has settled, so the next button press starts from where it ended
+				this.pendingTarget = null;
 				this.updateButtonVisibility();
 			}, 50 );
 		}, true );
@@ -211,6 +213,7 @@ class LiquipediaCarousel {
 
 		const beginDrag = () => {
 			isDragging = true;
+			this.pendingTarget = null;
 			content.classList.add( 'carousel-content--dragging' );
 			content.setPointerCapture( pointerId );
 		};
@@ -481,18 +484,30 @@ class LiquipediaCarousel {
 		return contents.find( ( content ) => content.getClientRects().length > 0 ) ?? contents[ 0 ] ?? null;
 	}
 
+	/**
+	 * Scroll to the adjacent item in the given direction.
+	 * Repeated presses build on the item that is already being scrolled to, not on the current scroll position.
+	 *
+	 * @param {number} direction -1 or 1
+	 */
 	scroll( direction ) {
 		const content = this.getContent();
-		const itemWidth = content?.querySelector( '.carousel-item' )?.offsetWidth;
-		if ( !itemWidth ) {
+		if ( !content ) {
 			return;
 		}
 
 		this.stopGlide();
-		content.scrollBy( {
-			left: itemWidth * direction,
-			behavior: LiquipediaCarousel.getScrollBehavior()
-		} );
+		const from = this.pendingTarget?.content === content ? this.pendingTarget.left : content.scrollLeft;
+		const positions = LiquipediaCarousel.getSnapPositions( content );
+		const target = direction > 0 ?
+			Math.min( ...positions.filter( ( position ) => position > from + 1 ) ) :
+			Math.max( ...positions.filter( ( position ) => position < from - 1 ) );
+		if ( !Number.isFinite( target ) ) {
+			return;
+		}
+
+		this.pendingTarget = { content, left: target };
+		content.scrollTo( { left: target, behavior: LiquipediaCarousel.getScrollBehavior() } );
 	}
 
 	updateButtonVisibility() {
