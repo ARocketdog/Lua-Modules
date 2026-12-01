@@ -393,7 +393,8 @@ class LiquipediaCarousel {
 	}
 
 	/**
-	 * The scroll positions at which each displayed item is aligned with the start of the content.
+	 * The ascending scroll positions at which each displayed item, excluding those of nested carousels, is aligned
+	 * with the start of the content.
 	 *
 	 * @param {HTMLElement} content
 	 * @return {number[]}
@@ -401,13 +402,14 @@ class LiquipediaCarousel {
 	static getSnapPositions( content ) {
 		const contentLeft = content.getBoundingClientRect().left;
 		const maxScrollLeft = content.scrollWidth - content.clientWidth;
-		return Array.from( content.children )
-			.filter( ( item ) => item.classList.contains( 'carousel-item' ) && item.getClientRects().length > 0 )
+		const positions = Array.from( content.querySelectorAll( '.carousel-item' ) )
+			.filter( ( item ) => item.closest( '.carousel-content' ) === content && item.getClientRects().length > 0 )
 			.map( ( item ) => {
 				const scrollMargin = parseFloat( window.getComputedStyle( item ).scrollMarginLeft ) || 0;
 				const position = item.getBoundingClientRect().left - contentLeft + content.scrollLeft - scrollMargin;
-				return Math.min( Math.max( position, 0 ), maxScrollLeft );
+				return Math.round( Math.min( Math.max( position, 0 ), maxScrollLeft ) );
 			} );
+		return [ ...new Set( positions ) ].sort( ( a, b ) => a - b );
 	}
 
 	/**
