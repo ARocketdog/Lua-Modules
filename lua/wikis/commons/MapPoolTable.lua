@@ -41,6 +41,7 @@ local PLACEHOLDER_IMAGE = 'MapImagePlaceholder.jpg'
 ---@class MapPoolConfig
 ---@field note string?
 ---@field showAuthor boolean
+---@field showImages boolean
 ---@field sort boolean
 ---@field size string
 ---@field title string?
@@ -81,6 +82,7 @@ function MapPoolTable:_readConfig(args)
 	return {
 		note = args.note,
 		showAuthor = Logic.readBool(args.author),
+		showImages = Logic.nilOr(Logic.readBoolOrNil(args.showImages), true),
 		sort = Logic.readBool(args.sort),
 		size = args.size or DEFAULT_THUMB_SIZE,
 		title = args.title,
@@ -321,14 +323,16 @@ end
 function MapPoolTable:_normalDisplay()
 	local mapList = self.mapCategories[1].maps
 
-	return {
-		-- image row
-		TableWidgets.Row{children = Array.map(mapList, FnUtil.curry(self._displayImage, self))},
+	return WidgetUtil.collect(
+		-- image row (if enabled)
+		self.config.showImages
+			and TableWidgets.Row{children = Array.map(mapList, FnUtil.curry(self._displayImage, self))}
+			or nil,
 		-- author row (if enabled)
 		self.config.showAuthor
 			and TableWidgets.Row{children = Array.map(mapList, FnUtil.curry(self._displayAuthors, self))}
-			or nil,
-	}
+			or nil
+	)
 end
 
 ---@private
@@ -342,9 +346,11 @@ function MapPoolTable:_categoryDisplay()
 		local mapList = Array.map(self.mapCategories, function(category)
 			return category.maps[index] or {}
 		end)
-		return {
-			-- image row
-			TableWidgets.Row{children = Array.map(mapList, FnUtil.curry(self._displayImage, self))},
+		return WidgetUtil.collect(
+			-- image row (if enabled)
+			self.config.showImages
+				and TableWidgets.Row{children = Array.map(mapList, FnUtil.curry(self._displayImage, self))}
+				or nil,
 			-- name row
 			TableWidgets.Row{
 				children = Array.map(mapList, function(map)
@@ -354,8 +360,8 @@ function MapPoolTable:_categoryDisplay()
 			-- author row (if enabled)
 			self.config.showAuthor
 				and TableWidgets.Row{children = Array.map(mapList, FnUtil.curry(self._displayAuthors, self))}
-				or nil,
-		}
+				or nil
+		)
 	end
 
 	return Array.flatMap(Array.range(1, maxNumberOfMaps), makeRows)
